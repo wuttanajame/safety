@@ -1,0 +1,288 @@
+import React, { useState, useRef } from 'react';
+import { Camera, ClipboardList, PlusCircle, MapPin, AlertTriangle, Image as ImageIcon, Trash2 } from 'lucide-react';
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('form'); // 'form' หรือ 'list'
+  const [records, setRecords] = useState([]);
+  
+  // State สำหรับฟอร์ม
+  const [formData, setFormData] = useState({
+    location: '',
+    signType: 'ป้ายเตือน (Warning)',
+    damageType: 'สีซีดจาง/มองไม่ชัด',
+    notes: '',
+    imagePreview: null
+  });
+
+  const fileInputRef = useRef(null);
+
+  // ตัวเลือกประเภทป้าย
+  const signTypes = [
+    'ป้ายเตือน (Warning Sign)',
+    'ป้ายห้าม (Prohibition Sign)',
+    'ป้ายบังคับ (Mandatory Sign)',
+    'ป้ายแสดงสภาวะปลอดภัย (Safe Condition)',
+    'ป้ายอุปกรณ์ดับเพลิง (Fire Equipment)'
+  ];
+
+  // ตัวเลือกลักษณะการชำรุด
+  const damageTypes = [
+    'สีซีดจาง/มองไม่ชัด',
+    'แผ่นป้ายแตกหัก/บิดงอ',
+    'หลุดร่วง/จุดยึดชำรุด',
+    'ป้ายสูญหาย',
+    'ไม่ตรงตามมาตรฐาน/ต้องปรับปรุง',
+    'อื่นๆ (ระบุในหมายเหตุ)'
+  ];
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleImageCapture = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const imageUrl = URL.createObjectURL(file);
+      setFormData(prev => ({ ...prev, imagePreview: imageUrl }));
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!formData.location) {
+      alert('กรุณาระบุสถานที่/จุดติดตั้ง');
+      return;
+    }
+
+    const newRecord = {
+      id: Date.now(),
+      date: new Date().toLocaleString('th-TH'),
+      ...formData
+    };
+
+    setRecords(prev => [newRecord, ...prev]);
+    
+    // Reset form
+    setFormData({
+      location: '',
+      signType: signTypes[0],
+      damageType: damageTypes[0],
+      notes: '',
+      imagePreview: null
+    });
+    
+    // เปลี่ยนไปหน้า List เพื่อให้เห็นว่าบันทึกแล้ว
+    setActiveTab('list');
+  };
+
+  const handleDelete = (id) => {
+    if(window.confirm('คุณต้องการลบรายการนี้ใช่หรือไม่?')) {
+      setRecords(prev => prev.filter(record => record.id !== id));
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-100 flex flex-col font-sans">
+      {/* Header */}
+      <header className="bg-yellow-500 text-slate-900 p-4 shadow-md flex items-center justify-between sticky top-0 z-10">
+        <div className="flex items-center gap-2">
+          <AlertTriangle className="w-6 h-6" />
+          <h1 className="text-xl font-bold">สำรวจป้าย Safety ชำรุด</h1>
+        </div>
+        <span className="bg-slate-900 text-yellow-500 text-xs font-bold px-2 py-1 rounded-full">
+          {records.length} รายการ
+        </span>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 p-4 pb-24 max-w-lg w-full mx-auto">
+        {activeTab === 'form' ? (
+          // หน้าฟอร์มบันทึกข้อมูล
+          <div className="bg-white rounded-xl shadow-sm p-5 border border-gray-200">
+            <h2 className="text-lg font-bold mb-4 text-gray-800 border-b pb-2">เพิ่มรายการใหม่</h2>
+            
+            <form onSubmit={handleSubmit} className="space-y-4">
+              
+              {/* รูปถ่าย */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">รูปถ่ายป้ายที่ชำรุด</label>
+                <div 
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`border-2 border-dashed rounded-lg p-4 flex flex-col items-center justify-center cursor-pointer transition-colors
+                    ${formData.imagePreview ? 'border-yellow-400 bg-yellow-50' : 'border-gray-300 bg-gray-50 hover:bg-gray-100'}`}
+                >
+                  {formData.imagePreview ? (
+                    <img src={formData.imagePreview} alt="Preview" className="max-h-48 rounded object-contain" />
+                  ) : (
+                    <>
+                      <Camera className="w-10 h-10 text-gray-400 mb-2" />
+                      <span className="text-sm text-gray-500 font-medium">แตะเพื่อถ่ายรูป หรือ เลือกรูปภาพ</span>
+                    </>
+                  )}
+                  {/* Input type file ที่รองรับการเปิดกล้องมือถือ (capture="environment") */}
+                  <input 
+                    type="file" 
+                    accept="image/*" 
+                    capture="environment"
+                    ref={fileInputRef}
+                    onChange={handleImageCapture}
+                    className="hidden" 
+                  />
+                </div>
+              </div>
+
+              {/* สถานที่ */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  สถานที่ / จุดติดตั้ง <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <MapPin className="h-4 w-4 text-gray-400" />
+                  </div>
+                  <input
+                    type="text"
+                    name="location"
+                    value={formData.location}
+                    onChange={handleInputChange}
+                    placeholder="เช่น เสาต้นที่ 5 โซนผลิต A"
+                    className="pl-10 w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500 outline-none"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* ประเภทป้าย */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">ประเภทป้าย</label>
+                <select
+                  name="signType"
+                  value={formData.signType}
+                  onChange={handleInputChange}
+                  className="w-full border border-gray-300 rounded-lg p-2.5 bg-white focus:ring-2 focus:ring-yellow-500 outline-none"
+                >
+                  {signTypes.map(type => (
+                    <option key={type} value={type}>{type}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* ลักษณะการชำรุด */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">ลักษณะการชำรุด</label>
+                <select
+                  name="damageType"
+                  value={formData.damageType}
+                  onChange={handleInputChange}
+                  className="w-full border border-gray-300 rounded-lg p-2.5 bg-white focus:ring-2 focus:ring-yellow-500 outline-none"
+                >
+                  {damageTypes.map(type => (
+                    <option key={type} value={type}>{type}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* หมายเหตุ */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">หมายเหตุ (ถ้ามี)</label>
+                <textarea
+                  name="notes"
+                  value={formData.notes}
+                  onChange={handleInputChange}
+                  rows="3"
+                  placeholder="รายละเอียดเพิ่มเติม เช่น ขนาดป้ายโดยประมาณ..."
+                  className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-2 focus:ring-yellow-500 outline-none"
+                ></textarea>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full bg-slate-900 text-white font-bold rounded-lg p-3 mt-4 hover:bg-slate-800 active:scale-95 transition-all shadow-md flex justify-center items-center gap-2"
+              >
+                <PlusCircle className="w-5 h-5" />
+                บันทึกรายการ
+              </button>
+            </form>
+          </div>
+        ) : (
+          // หน้ารายการที่บันทึกแล้ว
+          <div className="space-y-4">
+            <h2 className="text-lg font-bold text-gray-800">รายการที่สำรวจแล้ว ({records.length})</h2>
+            
+            {records.length === 0 ? (
+              <div className="bg-white rounded-xl p-8 text-center text-gray-500 border border-gray-200 border-dashed">
+                <ClipboardList className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                <p>ยังไม่มีข้อมูลการสำรวจ</p>
+                <button 
+                  onClick={() => setActiveTab('form')}
+                  className="mt-4 text-yellow-600 font-medium hover:underline"
+                >
+                  + เริ่มบันทึกรายการแรก
+                </button>
+              </div>
+            ) : (
+              records.map(record => (
+                <div key={record.id} className="bg-white rounded-xl shadow-sm p-4 border border-gray-200 flex flex-col gap-3">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h3 className="font-bold text-gray-900 flex items-center gap-1">
+                        <MapPin className="w-4 h-4 text-red-500" /> {record.location}
+                      </h3>
+                      <p className="text-xs text-gray-500 mt-1">{record.date}</p>
+                    </div>
+                    <button 
+                      onClick={() => handleDelete(record.id)}
+                      className="text-gray-400 hover:text-red-500 p-1"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="col-span-1 bg-gray-100 rounded-lg h-24 flex items-center justify-center overflow-hidden">
+                      {record.imagePreview ? (
+                        <img src={record.imagePreview} alt="Sign" className="w-full h-full object-cover" />
+                      ) : (
+                        <ImageIcon className="w-8 h-8 text-gray-300" />
+                      )}
+                    </div>
+                    <div className="col-span-2 text-sm flex flex-col justify-center gap-1">
+                      <p><span className="font-medium text-gray-600">ประเภท:</span> {record.signType}</p>
+                      <p><span className="font-medium text-gray-600">ปัญหา:</span> <span className="text-red-600">{record.damageType}</span></p>
+                      {record.notes && <p className="text-gray-500 italic text-xs mt-1">"{record.notes}"</p>}
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </main>
+
+      {/* Bottom Navigation */}
+      <nav className="fixed bottom-0 w-full bg-white border-t border-gray-200 flex justify-around p-2 pb-safe shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-20">
+        <button 
+          onClick={() => setActiveTab('form')}
+          className={`flex flex-col items-center p-2 px-6 rounded-lg transition-colors ${activeTab === 'form' ? 'text-yellow-600 bg-yellow-50' : 'text-gray-500 hover:text-gray-900'}`}
+        >
+          <Camera className="w-6 h-6 mb-1" />
+          <span className="text-xs font-medium">บันทึกข้อมูล</span>
+        </button>
+        <button 
+          onClick={() => setActiveTab('list')}
+          className={`flex flex-col items-center p-2 px-6 rounded-lg transition-colors ${activeTab === 'list' ? 'text-yellow-600 bg-yellow-50' : 'text-gray-500 hover:text-gray-900'}`}
+        >
+          <ClipboardList className="w-6 h-6 mb-1" />
+          <span className="text-xs font-medium">รายการที่สำรวจ</span>
+        </button>
+      </nav>
+
+      {/* เพิ่ม CSS สำหรับรองรับหน้าจอมือถือที่มี Notch */}
+      <style dangerouslySetInnerHTML={{__html: `
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+      `}} />
+    </div>
+  );
+}
+
